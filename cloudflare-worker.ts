@@ -21,6 +21,8 @@ export { WatchRoomHub } from './src/worker/watch-room-hub';
 
 interface Env {
   WATCH_ROOM: DurableObjectNamespace;
+  WATCH_ROOM_ENABLED?: string;
+  WATCH_ROOM_SERVER_TYPE?: string;
   CRON_PASSWORD?: string;
   [key: string]: unknown;
 }
@@ -33,6 +35,13 @@ export default {
     // 客户端在 internal 模式下连同源 /socket.io（server-config 默认就是 internal），
     // 所以这里在进 Next 之前拦下来。
     if (url.pathname === '/socket.io' || url.pathname.startsWith('/socket.io/')) {
+      // 禁用或使用外部观影室时，同源连接也必须关闭，而不只是隐藏前端入口。
+      if (
+        env.WATCH_ROOM_ENABLED !== 'true' ||
+        env.WATCH_ROOM_SERVER_TYPE === 'external'
+      ) {
+        return new Response('Not Found', { status: 404 });
+      }
       const id = env.WATCH_ROOM.idFromName('hub');
       return env.WATCH_ROOM.get(id).fetch(request);
     }
