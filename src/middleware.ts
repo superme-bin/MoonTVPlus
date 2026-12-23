@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { audiusEnabled } from '@/lib/music/catalog';
 import { isAccessTokenInvalidated } from '@/lib/access-token-invalidation';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { TOKEN_CONFIG } from '@/lib/refresh-token';
@@ -93,6 +94,13 @@ export async function middleware(request: NextRequest) {
   if (isAccessTokenInvalidated(authInfo)) {
     console.log(`Access token invalidated for ${authInfo.username}`);
     return handleAuthFailure(request, pathname);
+  }
+
+  // The built-in music catalog is private to the owner. Cover both pages
+  // and API routes, including routes which do not access a personal playlist.
+  if (audiusEnabled && /^\/(?:api\/)?music(?:\/|$)/.test(pathname) &&
+      authInfo.username !== process.env.USERNAME) {
+    return new NextResponse('Forbidden', { status: 403, headers: { 'Cache-Control': 'no-store' } });
   }
 
   // 签名验证通过

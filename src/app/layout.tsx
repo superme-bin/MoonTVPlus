@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { musicSettings, audiusEnabled } from '@/lib/music/catalog';
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import { cookies } from 'next/headers';
@@ -266,8 +267,10 @@ export default async function RootLayout({
     analyticsWebsiteId = config.SiteConfig?.AnalyticsWebsiteId || '';
     analyticsCustomScript = config.SiteConfig?.AnalyticsCustomScript || '';
     // 音乐功能配置
-    musicFeatureEnabled = config.MusicConfig?.Enabled || false;
-    musicProxyEnabled = config.MusicConfig?.ProxyEnabled ?? true;
+    const music = musicSettings(config.MusicConfig);
+    musicFeatureEnabled = !!music?.Enabled && (!audiusEnabled ||
+      (!!authInfo?.username && authInfo.username === process.env.USERNAME));
+    musicProxyEnabled = music?.ProxyEnabled ?? true;
     // 漫画功能配置
     suwayomiEnabled = !!(
       config.SuwayomiConfig?.Enabled && config.SuwayomiConfig?.ServerURL

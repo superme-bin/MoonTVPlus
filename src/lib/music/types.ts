@@ -1,4 +1,4 @@
-export type MusicSource = 'wy' | 'tx' | 'kw' | 'kg' | 'mg';
+export type MusicSource = 'wy' | 'tx' | 'kw' | 'kg' | 'mg' | 'au';
 
 export type MusicQuality = '128k' | '320k' | 'flac' | 'flac24bit';
 

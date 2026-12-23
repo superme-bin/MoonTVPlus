@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { audiusEnabled } from '@/lib/music/catalog';
 import { isMusicSource, lxGetJson, LxServerSong, normalizeLxSong } from '@/lib/music-v2';
 import { badRequest, internalError } from '@/lib/music-v2-api';
 
@@ -9,7 +10,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const q = searchParams.get('q')?.trim() || '';
-    const source = searchParams.get('source') || 'kw';
+    const source = searchParams.get('source') || (audiusEnabled ? 'au' : 'kw');
     const type = searchParams.get('type') || 'song';
     const page = Number(searchParams.get('page') || '1');
     const limit = Number(searchParams.get('limit') || '20');
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
     if (!q) return badRequest('缺少搜索关键词');
     if (!isMusicSource(source)) return badRequest('不支持的音源');
     if (!['song', 'singer', 'album'].includes(type)) return badRequest('不支持的搜索类型');
-    if ((type === 'singer' || type === 'album') && source !== 'wy' && source !== 'tx') {
+    if ((type === 'singer' || type === 'album') && source !== 'wy' && source !== 'tx' && source !== 'au') {
       return badRequest('当前音源不支持歌手/专辑搜索');
     }
 
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
       },
       {
         headers: {
-          'Cache-Control': 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=3600',
+          'Cache-Control': audiusEnabled ? 'private, max-age=60' : 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=3600',
         },
       }
     );

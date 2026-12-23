@@ -9,7 +9,7 @@ interface Song {
   artist: string;
   album?: string;
   pic?: string;
-  platform: 'wy' | 'tx' | 'kw' | 'kg' | 'mg';
+  platform: 'wy' | 'tx' | 'kw' | 'kg' | 'mg' | 'au';
   duration?: number;
 }
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { audiusEnabled } from '@/lib/music/catalog';
 import { isMusicSource, lxGetJson, unwrapLxArray } from '@/lib/music-v2';
 import { badRequest, internalError } from '@/lib/music-v2-api';
 
@@ -8,10 +9,10 @@ export const runtime = 'nodejs';
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const source = searchParams.get('source') || 'kw';
+    const source = searchParams.get('source') || (audiusEnabled ? 'au' : 'kw');
     if (!isMusicSource(source)) return badRequest('不支持的音源');
 
-    const fallbackSources = [source, 'kg', 'kw', 'tx', 'wy', 'mg'].filter(
+    const fallbackSources = audiusEnabled ? [source] : [source, 'kg', 'kw', 'tx', 'wy', 'mg'].filter(
       (item, index, arr) => arr.indexOf(item) === index
     );
 

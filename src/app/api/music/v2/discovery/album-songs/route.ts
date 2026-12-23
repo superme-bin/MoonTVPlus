@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { audiusEnabled } from '@/lib/music/catalog';
 import { isMusicSource, lxGetJson, LxServerSong, normalizeLxSong, unwrapLxArray } from '@/lib/music-v2';
 import { badRequest, internalError } from '@/lib/music-v2-api';
 
@@ -9,7 +10,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id')?.trim() || '';
-    const source = searchParams.get('source') || 'wy';
+    const source = searchParams.get('source') || (audiusEnabled ? 'au' : 'wy');
 
     if (!id) return badRequest('缺少专辑 ID');
     if (!isMusicSource(source)) return badRequest('不支持的音源');

@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { audiusEnabled } from '@/lib/music/catalog';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getConfig, setCachedConfig } from '@/lib/config';
 import { db } from '@/lib/db';
@@ -28,6 +29,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     const username = authInfo.username;
+    if (audiusEnabled && username !== process.env.USERNAME) {
+      return NextResponse.json({ error: '仅站长可以配置音乐' }, { status: 403 });
+    }
 
     const {
       Enabled,
@@ -62,7 +66,10 @@ export async function POST(request: NextRequest) {
     }
 
     // 更新缓存中的音乐配置
-    adminConfig.MusicConfig = {
+    adminConfig.MusicConfig = audiusEnabled ? {
+      ...adminConfig.MusicConfig,
+      AudiusEnabled: Enabled === true,
+    } : {
       Enabled,
       BaseUrl: normalizeApiBaseUrl(BaseUrl),
       Token,

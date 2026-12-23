@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
       { success: true, data: { lyric: data.lyric || '', tlyric: data.tlyric || '' } },
       {
         headers: {
-          'Cache-Control': 'public, max-age=86400',
+          'Cache-Control': 'private, max-age=86400',
         },
       }
     );

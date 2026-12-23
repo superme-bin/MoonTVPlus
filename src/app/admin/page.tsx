@@ -2,6 +2,7 @@
 
 'use client';
 
+import { musicSettings, audiusEnabled } from '@/lib/music/catalog';
 import {
   closestCenter,
   DndContext,
@@ -17684,11 +17685,12 @@ const MusicConfigComponent = ({
   const [musicCountdown, setMusicCountdown] = useState(10);
 
   useEffect(() => {
-    if (config?.MusicConfig) {
-      setEnabled(config.MusicConfig.Enabled || false);
-      setBaseUrl(config.MusicConfig.BaseUrl || '');
-      setToken(config.MusicConfig.Token || '');
-      setProxyEnabled(config.MusicConfig.ProxyEnabled ?? true);
+    const music = musicSettings(config?.MusicConfig);
+    if (music) {
+      setEnabled(music.Enabled || false);
+      setBaseUrl(music.BaseUrl || '');
+      setToken(music.Token || '');
+      setProxyEnabled(music.ProxyEnabled ?? true);
     }
   }, [config]);
 
@@ -17759,6 +17761,9 @@ const MusicConfigComponent = ({
           </span>
         </div>
         <div className='text-sm text-blue-700 dark:text-blue-400 space-y-1'>
+          {audiusEnabled ? (
+            <p>仅站长可用。音乐由 Audius 公开曲库提供，浏览器直连播放。歌词匹配来自 LRCLIB，部分歌曲没有同步歌词。无需填写令牌。</p>
+          ) : <>
           <p>
             • 音乐功能基于 lxserver 提供搜索、热搜、榜单、歌词与播放解析能力
           </p>
@@ -17777,6 +17782,7 @@ const MusicConfigComponent = ({
               https://github.com/XCQ0607/lxserver
             </a>
           </p>
+          </>}
         </div>
       </div>
 
@@ -17863,7 +17869,7 @@ const MusicConfigComponent = ({
           document.body
         )}
 
-      <div className='space-y-4'>
+      {!audiusEnabled && <div className='space-y-4'>
         <div className='flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700'>
           <div>
             <h3 className='text-sm font-medium text-gray-900 dark:text-gray-100'>
@@ -17915,7 +17921,7 @@ const MusicConfigComponent = ({
             推荐填写 lxserver 持久 Token；留空则按匿名访问处理
           </p>
         </div>
-      </div>
+      </div>}
 
       <div className='flex justify-end'>
         <button

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { audiusEnabled } from '@/lib/music/catalog';
 import { isMusicSource, lxGetJson, unwrapLxArray } from '@/lib/music-v2';
 import { badRequest, internalError } from '@/lib/music-v2-api';
 
@@ -8,7 +9,7 @@ export const runtime = 'nodejs';
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const source = searchParams.get('source') || 'wy';
+    const source = searchParams.get('source') || (audiusEnabled ? 'au' : 'wy');
     const tagId = searchParams.get('tagId') || '';
     const sortId = searchParams.get('sortId') || 'hot';
     const page = Number(searchParams.get('page') || '1');

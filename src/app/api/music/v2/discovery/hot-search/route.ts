@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { audiusEnabled } from '@/lib/music/catalog';
 import { isMusicSource, lxGetJson } from '@/lib/music-v2';
 import { badRequest, internalError } from '@/lib/music-v2-api';
 
@@ -35,10 +36,10 @@ function normalizeHotSearchPayload(payload: LxHotSearchPayload, fallbackSource: 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const source = searchParams.get('source') || 'mg';
+    const source = searchParams.get('source') || (audiusEnabled ? 'au' : 'mg');
     if (!isMusicSource(source)) return badRequest('不支持的音源');
 
-    const fallbackSources = [source, 'mg', 'kw', 'tx', 'wy', 'kg'].filter((item, index, arr) => arr.indexOf(item) === index);
+    const fallbackSources = audiusEnabled ? [source] : [source, 'mg', 'kw', 'tx', 'wy', 'kg'].filter((item, index, arr) => arr.indexOf(item) === index);
     let list: HotSearchItem[] = [];
 
     for (const candidate of fallbackSources) {
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
       },
       {
         headers: {
-          'Cache-Control': 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=3600',
+          'Cache-Control': audiusEnabled ? 'private, max-age=60' : 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=3600',
         },
       }
     );

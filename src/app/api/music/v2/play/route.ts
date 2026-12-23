@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { audiusEnabled } from '@/lib/music/catalog';
 import { extractSongmid, fetchLxLyric, MusicQuality, normalizeMusicQuality, normalizeSong, lxPostJson } from '@/lib/music-v2';
 import { badRequest, internalError } from '@/lib/music-v2-api';
 
@@ -79,6 +80,9 @@ export async function POST(request: NextRequest) {
       return badRequest(`歌曲信息不完整: songId=${song.songId || ''}, source=${song.source || ''}, name=${song.name || ''}, artist=${song.artist || ''}`);
     }
 
+    if (audiusEnabled && (song.source !== 'au' || song.songId !== 'au_' + song.songmid)) {
+      return badRequest('当前仅支持 Audius 公开曲目');
+    }
     const cacheKey = getPlayMetaCacheKey(song, quality);
     let cachedMeta = getCachedPlayMeta(cacheKey);
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { audiusEnabled } from '@/lib/music/catalog';
 import { ChevronDown, Disc3 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -56,8 +57,8 @@ interface SongListGroup {
 }
 
 const sortOptions = [
-  { id: 'hot', label: '最热' },
-  { id: 'new', label: '最新' },
+  { id: 'hot', label: audiusEnabled ? '本周' : '最热' },
+  { id: 'new', label: audiusEnabled ? '本月' : '最新' },
 ];
 
 const sourceOptions = musicSources.map((item) => ({
@@ -252,7 +253,7 @@ export default function MusicSongListsPage() {
       <div className='mb-5 flex flex-wrap items-center justify-between gap-3'>
         {/* 两个选项：摊开比收进下拉少一次点击，也不用记"现在选的是哪个"。 */}
         <div className={MUSIC_SEG} role='group' aria-label='排序'>
-          {sortOptions.map((item) => (
+          {!(audiusEnabled && tagId) && sortOptions.map((item) => (
             <button
               key={item.id}
               type='button'
@@ -412,7 +413,7 @@ export default function MusicSongListsPage() {
           <span className={MUSIC_PAGER_TEXT}>第 {page} 页</span>
           <button
             type='button'
-            disabled={songLists.length === 0}
+            disabled={songLists.length === 0 || (audiusEnabled && page * 20 >= total)}
             onClick={() => updateQuery({ page: page + 1 })}
             className={MUSIC_GHOST_BUTTON}
           >

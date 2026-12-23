@@ -1,9 +1,11 @@
+import { musicSettings, audiusEnabled } from '@/lib/music/catalog';
+import { audiusRequest } from '@/lib/music/audius';
 import { getConfig } from '@/lib/config';
 import { normalizeApiBaseUrl } from '@/lib/url';
 
 export const runtime = 'nodejs';
 
-export type MusicSource = 'wy' | 'tx' | 'kw' | 'kg' | 'mg';
+export type MusicSource = 'wy' | 'tx' | 'kw' | 'kg' | 'mg' | 'au';
 export type MusicQuality = '128k' | '192k' | '320k' | 'flac' | 'flac24bit';
 
 export function normalizeMusicSource(source?: string): MusicSource | '' {
@@ -12,6 +14,7 @@ export function normalizeMusicSource(source?: string): MusicSource | '' {
     case 'tx':
     case 'kw':
     case 'kg':
+    case 'au':
     case 'mg':
       return source as MusicSource;
     case 'netease':
@@ -115,6 +118,7 @@ export interface LxServerSong {
 }
 
 export function isMusicSource(source: string | null | undefined): source is MusicSource {
+  if (audiusEnabled) return source === 'au';
   return !!source && ['wy', 'tx', 'kw', 'kg', 'mg'].includes(source);
 }
 
@@ -281,7 +285,7 @@ export function unwrapLxArray<T>(payload: any): T[] {
 
 export async function getMusicV2Config() {
   const config = await getConfig();
-  const musicConfig = config?.MusicConfig;
+  const musicConfig = musicSettings(config.MusicConfig);
 
   const enabled = musicConfig?.Enabled ?? false;
   const baseUrl = normalizeApiBaseUrl(
@@ -294,7 +298,7 @@ export async function getMusicV2Config() {
 
 type LxFetchAuthMode = 'auto' | 'required' | 'none';
 
-async function lxFetch(path: string, init: RequestInit = {}, authMode: LxFetchAuthMode = 'auto') {
+async function lxFetchJson<T>(path: string, init: RequestInit = {}, authMode: LxFetchAuthMode = 'auto') {
   const { enabled, baseUrl, token } = await getMusicV2Config();
 
   if (!enabled) {
@@ -302,6 +306,10 @@ async function lxFetch(path: string, init: RequestInit = {}, authMode: LxFetchAu
   }
   if (!baseUrl) {
     throw new Error('未配置音乐服务地址');
+  }
+
+  if (audiusEnabled) {
+    return audiusRequest(path, init) as Promise<T>;
   }
 
   const headers = new Headers(init.headers || {});
@@ -322,11 +330,6 @@ async function lxFetch(path: string, init: RequestInit = {}, authMode: LxFetchAu
     cache: 'no-store',
   });
 
-  return response;
-}
-
-export async function lxGetJson<T>(path: string, authMode: LxFetchAuthMode = 'auto'): Promise<T> {
-  const response = await lxFetch(path, {}, authMode);
   if (!response.ok) {
     const text = await response.text();
     throw new Error(text || `请求失败(${response.status})`);
@@ -334,16 +337,12 @@ export async function lxGetJson<T>(path: string, authMode: LxFetchAuthMode = 'au
   return response.json() as Promise<T>;
 }
 
-export async function lxPostJson<T>(path: string, body: any, authMode: LxFetchAuthMode = 'auto'): Promise<T> {
-  const response = await lxFetch(path, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  }, authMode);
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(text || `请求失败(${response.status})`);
-  }
-  return response.json() as Promise<T>;
+export function lxGetJson<T>(path: string, authMode: LxFetchAuthMode = 'auto'): Promise<T> {
+  return lxFetchJson<T>(path, {}, authMode);
+}
+
+export function lxPostJson<T>(path: string, body: any, authMode: LxFetchAuthMode = 'auto'): Promise<T> {
+  return lxFetchJson<T>(path, { method: 'POST', body: JSON.stringify(body) }, authMode);
 }
 
 export function extractSongmid(song: Pick<MusicV2Song, 'songId' | 'songmid'>) {

@@ -444,6 +444,7 @@ export interface AdminConfig {
     BlockedLocalSites?: string[];
   };
   MusicConfig?: {
+    AudiusEnabled?: boolean; // Independent of the optional LX configuration.
     Enabled?: boolean; // 启用音乐功能
     BaseUrl?: string; // lxserver 地址
     Token?: string; // lxserver x-user-token

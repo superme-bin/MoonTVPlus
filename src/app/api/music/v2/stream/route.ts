@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { extractSongmid, isMusicSource, lxPostJson, normalizeMusicQuality, normalizeSong } from '@/lib/music-v2';
+import { audiusStream } from '@/lib/music/audius';
+import { extractSongmid, getMusicV2Config, isMusicSource, lxPostJson, normalizeMusicQuality, normalizeSong } from '@/lib/music-v2';
 import { badRequest } from '@/lib/music-v2-api';
 
 export const runtime = 'nodejs';
@@ -148,6 +149,12 @@ export async function GET(request: NextRequest) {
       trcUrl: searchParams.get('trcUrl') || undefined,
     });
 
+    if (source === 'au') {
+      if (!(await getMusicV2Config()).enabled) return badRequest('音乐功能未开启');
+      return NextResponse.redirect(audiusStream(extractSongmid(song)), {
+        status: 307, headers: { 'Cache-Control': 'private, no-store' },
+      });
+    }
     const cacheKey = getStreamCacheKey(song, quality);
     let upstreamUrl = await resolveStreamUrl(song, quality, cacheKey);
     let upstreamHeaders = buildUpstreamHeaders(request, upstreamUrl);

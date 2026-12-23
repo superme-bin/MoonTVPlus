@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 'use client';
 
+import { audiusEnabled } from '@/lib/music/catalog';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -398,7 +399,7 @@ export default function MusicClient({ children: _children }: { children?: React.
   const router = useRouter();
   const pathname = usePathname();
   const watchRoom = useWatchRoomContextSafe();
-  const [currentSource, setCurrentSource] = useState<MusicSource>('wy');
+  const [currentSource, setCurrentSource] = useState<MusicSource>(audiusEnabled ? 'au' : 'wy');
   const [currentSong, setCurrentSong] = useState<Song | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
@@ -2525,6 +2526,13 @@ export default function MusicClient({ children: _children }: { children?: React.
       <main className="pt-[calc(80px+var(--safe-top))] md:pt-[calc(76px+var(--safe-top))] pb-32 px-4 md:px-6">
         <div className="max-w-7xl mx-auto">
           {_children}
+          {audiusEnabled && (
+            <div className="py-4 text-center text-xs text-zinc-500">
+              <a href="https://audius.co" target="_blank" rel="noopener noreferrer" className="hover:underline">音乐来自 Audius</a>
+              {' · '}
+              <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer" className="hover:underline">同步歌词来自 LRCLIB</a>
+            </div>
+          )}
         </div>
       </main>
 
@@ -2643,6 +2651,7 @@ export default function MusicClient({ children: _children }: { children?: React.
                   </svg>
                 </button>
                 <button
+                  hidden={audiusEnabled}
                   onClick={downloadSong}
                   className="text-zinc-500 hover:text-white transition-colors"
                   title="下载歌曲"
@@ -2682,7 +2691,7 @@ export default function MusicClient({ children: _children }: { children?: React.
       )}
 
       {/* Audio Element */}
-      <audio ref={audioRef} className="hidden" />
+      <audio ref={audioRef} crossOrigin={audiusEnabled ? 'anonymous' : undefined} className="hidden" />
 
       {/* Lyrics Modal */}
       {showLyrics && currentSong && (
@@ -2864,6 +2873,7 @@ export default function MusicClient({ children: _children }: { children?: React.
                   )}
                 </button>
                 <button
+                  hidden={audiusEnabled}
                   onClick={downloadSong}
                   className="text-zinc-500 hover:text-white transition-colors"
                   title="下载歌曲"
@@ -2873,6 +2883,7 @@ export default function MusicClient({ children: _children }: { children?: React.
                   </svg>
                 </button>
                 <button
+                  hidden={audiusEnabled}
                   onClick={() => setShowQualityMenu(true)}
                   className="px-2 py-0.5 rounded border text-amber-400 border-amber-500/50 bg-amber-900/20 text-[9px] md:text-[10px] font-mono min-w-[32px] text-center hover:bg-amber-900/30 transition-colors"
                   title="音质选择"

@@ -1,3 +1,4 @@
+import { audiusEnabled } from '@/lib/music/catalog';
 import React from 'react';
 import type { MusicSource, Song } from '@/lib/music/types';
 
@@ -10,7 +11,7 @@ export const musicSources: Array<{
   key: MusicSource;
   label: string;
   monogram: string;
-}> = [
+}> = audiusEnabled ? [{ key: 'au', label: 'Audius', monogram: 'AU' }] : [
   { key: 'wy', label: '网易云', monogram: 'WY' },
   { key: 'tx', label: 'QQ', monogram: 'TX' },
   { key: 'kw', label: '酷我', monogram: 'KW' },
@@ -19,6 +20,7 @@ export const musicSources: Array<{
 ];
 
 export function normalizeSource(source: string | undefined | null): MusicSource {
+  if (source === 'au' || (audiusEnabled && !source)) return 'au';
   if (source === 'netease') return 'wy';
   if (source === 'qq') return 'tx';
   if (source === 'kuwo') return 'kw';
@@ -55,6 +57,8 @@ export function mapSong(song: any): Song {
 
 export function getSourceDisplayLabel(source?: MusicSource | string, compact = true): string {
   switch (normalizeSource(source)) {
+    case 'au':
+      return 'Audius';
     case 'wy':
       return compact ? '网易' : '网易云';
     case 'tx':

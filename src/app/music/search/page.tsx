@@ -1,5 +1,6 @@
 'use client';
 
+import { audiusEnabled } from '@/lib/music/catalog';
 import { Play, RefreshCw, Search } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -72,7 +73,7 @@ const HOT_SEARCH_LIMIT = 20;
 const searchTypeOptions: Array<{ key: SearchType; label: string; monogram: string }> = [
   { key: 'song', label: '歌曲', monogram: '曲' },
   { key: 'singer', label: '歌手', monogram: '唱' },
-  { key: 'album', label: '专辑', monogram: '碟' },
+  { key: 'album', label: audiusEnabled ? '歌单' : '专辑', monogram: '碟' },
 ];
 
 const sourceOptions = musicSources.map((item) => ({
@@ -81,8 +82,8 @@ const sourceOptions = musicSources.map((item) => ({
   monogram: item.monogram,
 }));
 
-/** 歌手和专辑只有这两个音源有搜。少了就在这个列表里报，省得用户空搜一趟。 */
-const DETAIL_SEARCH_SOURCES = ['wy', 'tx'];
+/** 支持歌手和专辑或歌单搜索的音源。 */
+const DETAIL_SEARCH_SOURCES = ['wy', 'tx', 'au'];
 
 function getHotSearchCacheKey(source: string) {
   return `music_hot_search_${source}`;
@@ -464,7 +465,7 @@ export default function MusicSearchPage() {
   const title = detailTitle || q || '发现音乐';
   const subtitle = q
     ? `${detailTitle ? '歌曲' : '搜索'} · ${currentSourceLabel} · ${currentTypeLabel}`
-    : `热门搜索 · ${currentSourceLabel}`;
+    : `${audiusEnabled ? '本周热门' : '热门搜索'} · ${currentSourceLabel}`;
 
   const showPlayAll = selectedType === 'song' || Boolean(detailTitle);
 
@@ -522,7 +523,7 @@ export default function MusicSearchPage() {
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
           className={MUSIC_FIELD_INPUT}
-          placeholder='搜索歌曲、歌手或专辑…'
+          placeholder={audiusEnabled ? '搜索 Audius 歌曲、歌手或歌单…' : '搜索歌曲、歌手或专辑…'}
           aria-label='搜索'
         />
       </form>
@@ -554,7 +555,7 @@ export default function MusicSearchPage() {
       ) : (
         <div>
           <div className='mb-2 flex items-center justify-between gap-3'>
-            <span className={MUSIC_LABEL}>热门搜索 · {currentSourceLabel}</span>
+            <span className={MUSIC_LABEL}>{audiusEnabled ? '本周热门' : '热门搜索'} · {currentSourceLabel}</span>
             <button
               type='button'
               onClick={() => void loadHotSearch(true)}
