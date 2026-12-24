@@ -1,4 +1,5 @@
 import { musicSettings, audiusEnabled } from '@/lib/music/catalog';
+import { neteaseLyric } from '@/lib/music/netease';
 import { audiusRequest } from '@/lib/music/audius';
 import { getConfig } from '@/lib/config';
 import { normalizeApiBaseUrl } from '@/lib/url';
@@ -366,6 +367,10 @@ function normalizeLyricPayload(payload: any) {
 
 export async function fetchLxLyric(song: MusicV2Song) {
   const songmid = extractSongmid(song);
+  if (audiusEnabled && song.source === 'wy') {
+    if (!(await getMusicV2Config()).enabled) throw new Error('音乐功能未开启');
+    return neteaseLyric(songmid);
+  }
   const query = new URLSearchParams({
     source: song.source,
     songmid,

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { audiusEnabled } from '@/lib/music/catalog';
-import { extractSongmid, fetchLxLyric, MusicQuality, normalizeMusicQuality, normalizeSong, lxPostJson } from '@/lib/music-v2';
+import { neteaseLyric, neteaseMedia } from '@/lib/music/netease';
+import { getMusicV2Config, extractSongmid, fetchLxLyric, MusicQuality, normalizeMusicQuality, normalizeSong, lxPostJson } from '@/lib/music-v2';
 import { badRequest, internalError } from '@/lib/music-v2-api';
 
 export const runtime = 'nodejs';
@@ -80,6 +81,22 @@ export async function POST(request: NextRequest) {
       return badRequest(`歌曲信息不完整: songId=${song.songId || ''}, source=${song.source || ''}, name=${song.name || ''}, artist=${song.artist || ''}`);
     }
 
+    if (audiusEnabled && song.source === 'wy') {
+      const id = extractSongmid(song);
+      if (!/^[1-9]\d{0,15}$/.test(id) || song.songId !== 'wy_' + id) return badRequest('歌曲编号无效');
+      if (!(await getMusicV2Config()).enabled) return badRequest('音乐功能未开启');
+      const [url, lyric] = await Promise.all([
+        includeUrl ? neteaseMedia(id) : null,
+        neteaseLyric(id),
+      ]);
+      return NextResponse.json({
+        success: true,
+        data: {
+          song, lyric, externalOnly: includeUrl && !url,
+          ...(url ? { play: { url, directUrl: url, quality: 'stream', requestedQuality } } : {}),
+        }
+      }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
     if (audiusEnabled && (song.source !== 'au' || song.songId !== 'au_' + song.songmid)) {
       return badRequest('当前仅支持 Audius 公开曲目');
     }

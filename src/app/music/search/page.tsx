@@ -76,7 +76,9 @@ const searchTypeOptions: Array<{ key: SearchType; label: string; monogram: strin
   { key: 'album', label: audiusEnabled ? '歌单' : '专辑', monogram: '碟' },
 ];
 
-const sourceOptions = musicSources.map((item) => ({
+const sourceOptions = [...musicSources, ...(audiusEnabled ? [
+  { key: 'wy' as const, label: '网易云音乐', monogram: 'WY' },
+] : [])].map((item) => ({
   key: item.key,
   label: item.label,
   monogram: item.monogram,
@@ -186,9 +188,11 @@ export default function MusicSearchPage() {
   const searchParams = useSearchParams();
   const source = normalizeSource(searchParams.get('source'));
   const q = searchParams.get('q') || '';
-  const searchType = (['song', 'singer', 'album'].includes(searchParams.get('type') || '')
+  const isNetease = audiusEnabled && source === 'wy';
+  const searchType = (!isNetease && ['song', 'singer', 'album'].includes(searchParams.get('type') || '')
     ? searchParams.get('type')
     : 'song') as SearchType;
+  const [searchFailed, setSearchFailed] = useState(false);
   const [keyword, setKeyword] = useState(q);
   const [selectedSource, setSelectedSource] = useState(source);
   const [selectedType, setSelectedType] = useState<SearchType>(searchType);
@@ -274,6 +278,7 @@ export default function MusicSearchPage() {
     try {
       const res = await fetch(`/api/music/v2/search?source=${source}&q=${encodeURIComponent(q)}&type=${searchType}&page=${pageNum}&limit=20`, { signal });
       const data = await res.json();
+      if (!res.ok || !data.success) throw new Error('搜索暂不可用');
       const list = data.data?.list || [];
       const nextHasMore = Boolean(data.data?.hasMore);
 
@@ -302,6 +307,7 @@ export default function MusicSearchPage() {
       setHasMore(nextHasMore);
     } catch (error: any) {
       if (error?.name !== 'AbortError') {
+        if (!append) setSearchFailed(true);
         if (!append) {
           setSongs([]);
           setSingers([]);
@@ -323,7 +329,8 @@ export default function MusicSearchPage() {
     setSelectedSource(source);
     setSelectedType(searchType);
     setKeyword(q);
-    void loadHotSearch();
+    setSearchFailed(false);
+    if (!isNetease) void loadHotSearch();
 
     if (!q) {
       setSongs([]);
@@ -389,8 +396,10 @@ export default function MusicSearchPage() {
       normalizedSource = 'wy';
     }
     const next = keyword.trim() || q;
+    const nextType = audiusEnabled && normalizedSource === 'wy' ? 'song' : selectedType;
     setSelectedSource(normalizedSource);
-    router.push(`/music/search?source=${normalizedSource}&type=${selectedType}${next ? `&q=${encodeURIComponent(next)}` : ''}`);
+    setSelectedType(nextType);
+    router.push(`/music/search?source=${normalizedSource}&type=${nextType}${next ? `&q=${encodeURIComponent(next)}` : ''}`);
   };
 
   const changeType = (nextType: SearchType) => {
@@ -457,7 +466,7 @@ export default function MusicSearchPage() {
     }
   };
 
-  const currentSourceLabel = musicSources.find((item) => item.key === selectedSource)?.label || '音源';
+  const currentSourceLabel = sourceOptions.find((item) => item.key === selectedSource)?.label || '音源';
   const currentTypeLabel = searchTypeOptions.find((item) => item.key === selectedType)?.label || '歌曲';
   const resultCount = selectedType === 'song' ? songs.length : selectedType === 'singer' ? singers.length : albums.length;
   const resultUnit = selectedType === 'song' ? '首' : selectedType === 'singer' ? '位' : '张';
@@ -465,7 +474,7 @@ export default function MusicSearchPage() {
   const title = detailTitle || q || '发现音乐';
   const subtitle = q
     ? `${detailTitle ? '歌曲' : '搜索'} · ${currentSourceLabel} · ${currentTypeLabel}`
-    : `${audiusEnabled ? '本周热门' : '热门搜索'} · ${currentSourceLabel}`;
+    : isNetease ? '网易云音乐 · 歌曲搜索' : `${audiusEnabled ? '本周热门' : '热门搜索'} · ${currentSourceLabel}`;
 
   const showPlayAll = selectedType === 'song' || Boolean(detailTitle);
 
@@ -486,13 +495,13 @@ export default function MusicSearchPage() {
             options={sourceOptions}
             onChange={changeSource}
           />
-          <MusicSwitch
+          {!isNetease && <MusicSwitch
             field='类型'
             value={selectedType}
             options={searchTypeOptions}
             onChange={changeType}
-          />
-          {showPlayAll ? (
+          />}
+          {!isNetease && showPlayAll ? (
             <button
               type='button'
               onClick={() => playMusicList(songs, q ? `搜索: ${q}` : '搜索结果')}
@@ -523,12 +532,22 @@ export default function MusicSearchPage() {
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
           className={MUSIC_FIELD_INPUT}
-          placeholder={audiusEnabled ? '搜索 Audius 歌曲、歌手或歌单…' : '搜索歌曲、歌手或专辑…'}
+          placeholder={isNetease ? '输入歌名、歌手、歌曲编号或网易云歌曲链接…' : audiusEnabled ? '搜索 Audius 歌曲、歌手或歌单…' : '搜索歌曲、歌手或专辑…'}
           aria-label='搜索'
         />
       </form>
 
-      {loading ? (
+      {isNetease && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-600 dark:text-zinc-300">
+          <span>公开外链可在站内播放。其他歌曲点播后会前往网易云音乐。</span>
+          {q && <a className="underline underline-offset-4" href={'https://music.163.com/#/search/m/?s=' + encodeURIComponent(q) + '&type=1'} target="_blank" rel="noopener noreferrer">在网易云查看全部结果 ↗</a>}
+        </div>
+      )}
+      {isNetease && !q ? (
+        <MusicEmpty title='搜索网易云音乐' hint='输入歌名或歌手获取匹配曲目，也可以粘贴歌曲链接精确查找。' />
+      ) : isNetease && searchFailed ? (
+        <MusicEmpty title='暂时无法连接网易云音乐' hint='请稍后重试，或使用上面的链接在网易云搜索。' />
+      ) : loading ? (
         selectedType === 'song' || detailTitle ? (
           <MusicRowListSkeleton count={8} />
         ) : (

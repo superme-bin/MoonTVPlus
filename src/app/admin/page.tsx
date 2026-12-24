@@ -17762,7 +17762,7 @@ const MusicConfigComponent = ({
         </div>
         <div className='text-sm text-blue-700 dark:text-blue-400 space-y-1'>
           {audiusEnabled ? (
-            <p>仅站长可用。音乐由 Audius 公开曲库提供，浏览器直连播放。歌词匹配来自 LRCLIB，部分歌曲没有同步歌词。无需填写令牌。</p>
+            <p>仅站长可用。默认使用 Audius，搜索页可切换至网易云音乐。浏览器直连公开音频，受限歌曲前往网易云播放。歌词由 LRCLIB 或网易云提供，无需填写令牌。</p>
           ) : <>
           <p>
             • 音乐功能基于 lxserver 提供搜索、热搜、榜单、歌词与播放解析能力

@@ -543,6 +543,7 @@ export default function MusicClient({ children: _children }: { children?: React.
   const pannerRef = useRef<PannerNode | null>(null);
   const pannerTimerRef = useRef<number | null>(null);
   const spectrumFrameRef = useRef<number | null>(null);
+  const selectionRef = useRef(0);
   const currentTimeRef = useRef(0);
   const volumeRef = useRef(volume);
   const spectrumSeedRef = useRef(Math.random() * Math.PI * 2);
@@ -761,6 +762,7 @@ export default function MusicClient({ children: _children }: { children?: React.
 
   // 清空当前播放状态，并在需要时停止正在播放的音频
   const clearCurrentPlaybackState = () => {
+    selectionRef.current++;
     const audio = audioRef.current;
 
     if (audio) {
@@ -799,10 +801,14 @@ export default function MusicClient({ children: _children }: { children?: React.
 
   // 页面加载时恢复播放状态和数据库记录
   useEffect(() => {
+    // A delayed history response must never replace a newly selected song.
+    const initialSelection = selectionRef.current;
+    const canRestore = () => initialSelection === selectionRef.current;
     const initializePlayState = async () => {
       try {
         const response = await fetch('/api/music/v2/history');
         const history = await response.json();
+        if (!canRestore()) return;
         const dbRecords = (history.data?.records || []) as DbRecord[];
 
         const queueRecords = dbRecords;
@@ -868,7 +874,7 @@ export default function MusicClient({ children: _children }: { children?: React.
           const selectedQuality = playState.quality || '320k';
 
           const restoreTime = () => {
-            if (audioRef.current && dbPlayTime > 0) {
+            if (canRestore() && audioRef.current && dbPlayTime > 0) {
               audioRef.current.currentTime = dbPlayTime;
             }
           };
@@ -886,7 +892,7 @@ export default function MusicClient({ children: _children }: { children?: React.
 
             fetchPlayData(latestDbSong, platform, selectedQuality, false)
               .then((data) => {
-                if (data.success && data.data?.lyric?.lyric) {
+                if (canRestore() && data.success && data.data?.lyric?.lyric) {
                   const parsedLyrics = parseLyric(data.data.lyric.lyric, data.data.lyric.tlyric);
                   setLyrics(parsedLyrics);
                 }
@@ -896,6 +902,7 @@ export default function MusicClient({ children: _children }: { children?: React.
               });
           } else {
             const data = await fetchPlayData(latestDbSong, platform, selectedQuality, true);
+            if (!canRestore()) return;
             if (data.success && data.data?.play?.directUrl && audioRef.current) {
               setCurrentSongUrl(data.data.play.directUrl);
               setIsBuffering(true);
@@ -916,6 +923,7 @@ export default function MusicClient({ children: _children }: { children?: React.
     };
 
     initializePlayState();
+    return () => { selectionRef.current++; };
   }, []);
 
   // 恢复 PiP 偏好设置
@@ -1069,15 +1077,34 @@ export default function MusicClient({ children: _children }: { children?: React.
     setToast({ message: '已添加到稍后播放', type: 'success', onClose: () => setToast(null) });
   };
 
-  // 播放歌曲
-  const playSong = async (song: Song, index: number) => {
+  // A restricted track may navigate only after explicit selection, never
+  // during playlist restoration or when the queue advances automatically.
+  const playSong = async (song: Song, index: number, manual = false) => {
+    const selection = ++selectionRef.current;
     beginResolving();
     try {
       // 使用歌曲自己的平台信息，如果没有则使用当前选择的平台
-          const platform = song.platform || currentSource;
-          const proxyEnabled = getMusicProxyEnabled();
-          setMusicProxyEnabled(proxyEnabled);
-          const syncSong = { ...song, platform };
+      const platform = song.platform || currentSource;
+      const proxyEnabled = getMusicProxyEnabled();
+      setMusicProxyEnabled(proxyEnabled);
+      const syncSong = { ...song, platform };
+
+      let resolved;
+      if (audiusEnabled && platform === 'wy') {
+        if (!/^wy_[1-9]\d{0,15}$/.test(song.id)) return;
+        const locationAtClick = window.location.href;
+        resolved = await fetchPlayData(song, platform, quality, true);
+        if (selection !== selectionRef.current || locationAtClick !== window.location.href) return;
+        if (resolved?.success && resolved.data?.externalOnly) {
+          if (manual) window.location.assign('https://music.163.com/song?id=' + song.id.slice(3));
+          else setToast({ message: '这首歌需前往网易云音乐播放', type: 'info', onClose: () => setToast(null) });
+          return;
+        }
+        if (!resolved?.success || !resolved.data?.play?.directUrl) {
+          setToast({ message: '网易云音乐暂不可用，请稍后重试', type: 'error', onClose: () => setToast(null) });
+          return;
+        }
+      }
 
       // 记录歌曲开始播放的时间
       songStartTimeRef.current = Date.now();
@@ -1171,7 +1198,8 @@ export default function MusicClient({ children: _children }: { children?: React.
             console.error('加载歌词失败:', error);
           });
       } else {
-        const data = await fetchPlayData(song, platform, quality, true);
+        const data = resolved || await fetchPlayData(song, platform, quality, true);
+        if (selection !== selectionRef.current) return;
         if (data.success && data.data?.play?.directUrl) {
           if (data.data.song?.cover) {
             setCurrentSong({
@@ -2250,7 +2278,7 @@ export default function MusicClient({ children: _children }: { children?: React.
   useEffect(() => {
     const handlePlaySongEvent = (event: Event) => {
       const detail = (event as CustomEvent<{ song: Song; index?: number }>).detail;
-      if (detail?.song) void playSong(detail.song, detail.index ?? -1);
+      if (detail?.song) void playSong(detail.song, detail.index ?? -1, true);
     };
 
     const handlePlayAllEvent = (event: Event) => {
@@ -2528,9 +2556,9 @@ export default function MusicClient({ children: _children }: { children?: React.
           {_children}
           {audiusEnabled && (
             <div className="py-4 text-center text-xs text-zinc-500">
-              <a href="https://audius.co" target="_blank" rel="noopener noreferrer" className="hover:underline">音乐来自 Audius</a>
+              <a href="https://audius.co" target="_blank" rel="noopener noreferrer" className="hover:underline">Audius 公开曲库</a>
               {' · '}
-              <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer" className="hover:underline">同步歌词来自 LRCLIB</a>
+              <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer" className="hover:underline">同步歌词来自 LRCLIB 或网易云</a>
             </div>
           )}
         </div>
@@ -2591,7 +2619,11 @@ export default function MusicClient({ children: _children }: { children?: React.
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <div className="min-w-0 truncate text-sm font-bold text-white">{currentSong.name}</div>
-                    <SourcePill source={currentSong.platform} variant="accent" className="hidden sm:inline-flex" />
+                    {audiusEnabled && currentSong.platform === 'wy' && /^wy_[1-9]\d{0,15}$/.test(currentSong.id) ? (
+                      <a className="shrink-0 text-xs text-zinc-300 hover:text-white" target="_blank" rel="noopener noreferrer" href={'https://music.163.com/song?id=' + currentSong.id.slice(3)} aria-label="在网易云打开">
+                        网易云 ↗
+                      </a>
+                    ) : <SourcePill source={currentSong.platform} variant="accent" className="hidden sm:inline-flex" />}
                   </div>
                   <div className="text-xs text-zinc-500 truncate">{currentSong.artist}</div>
                 </div>
@@ -3120,7 +3152,7 @@ export default function MusicClient({ children: _children }: { children?: React.
                           isActive={index === playlistIndex}
                           onPlay={() => {
                             setPlaylistIndex(index);
-                            playSong(song, -1);
+                            playSong(song, -1, true);
                             setShowPlaylist(false);
                           }}
                           onDelete={() => {

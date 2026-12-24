@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { addMusicSongToPlaylist, playMusicLater, playMusicSong } from '@/lib/music/actions';
 import { cn } from '@/lib/cn';
 import { songKey, useNowPlaying } from '@/lib/music/now-playing';
-import { musicSources } from '@/lib/music/shared';
+import { getSourceDisplayLabel, musicSources } from '@/lib/music/shared';
 import type { Song } from '@/lib/music/types';
 
 import {
@@ -38,7 +38,7 @@ function formatDuration(song: Song): string {
 }
 
 function sourceLabel(platform?: string): string {
-  return musicSources.find((item) => item.key === platform)?.label || '';
+  return musicSources.find((item) => item.key === platform)?.label || getSourceDisplayLabel(platform, false);
 }
 
 /**
